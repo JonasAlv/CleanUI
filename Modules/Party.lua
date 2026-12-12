@@ -78,17 +78,7 @@ UI.Modules["Party"] = function()
         needsUpdate = false
     end
 
-    local F = CreateFrame("Frame")
-    F:RegisterEvent("PARTY_MEMBERS_CHANGED")
-    F:RegisterEvent("RAID_ROSTER_UPDATE")
-    F:RegisterEvent("CVAR_UPDATE")
-    F:RegisterEvent("PLAYER_ENTERING_WORLD")
-    F:RegisterEvent("UNIT_PET")
-    F:RegisterEvent("PLAYER_REGEN_ENABLED")
-    F:RegisterEvent("PLAYER_ROLES_ASSIGNED")
-    F:RegisterEvent("LFG_ROLE_UPDATE")
-
-    F:SetScript("OnEvent", function(self, event, arg1)
+    local function OnPartyEvent(event, arg1)
         if event == "PLAYER_REGEN_ENABLED" then
             if needsUpdate then UI.UpdatePartyLayout() end
         elseif event == "CVAR_UPDATE" then
@@ -98,5 +88,14 @@ UI.Modules["Party"] = function()
         else
             UI.UpdatePartyLayout()
         end
-    end)
+    end
+
+    UI.OnEvent("PARTY_MEMBERS_CHANGED", OnPartyEvent)
+    UI.OnEvent("RAID_ROSTER_UPDATE", OnPartyEvent)
+    UI.OnEvent("CVAR_UPDATE", OnPartyEvent)
+    UI.OnEvent("PLAYER_ENTERING_WORLD", OnPartyEvent)
+    UI.OnEvent("UNIT_PET", OnPartyEvent)
+    UI.OnEvent("PLAYER_REGEN_ENABLED", OnPartyEvent)
+    UI.OnEvent("PLAYER_ROLES_ASSIGNED", OnPartyEvent)
+    UI.OnEvent("LFG_ROLE_UPDATE", OnPartyEvent)
 end

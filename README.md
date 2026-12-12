@@ -9,13 +9,13 @@ A lightweight World of Warcraft (WotLK 3.3.5) addon designed to modernize the in
 - **Improved Typography**: Adds outlines and shadows to unit frame names for better readability.
 
 ## Slash Commands
-Access features and management via the `/cui` command:
+Access features and management via `/cleanui` (or `/cui` to open options):
 
 | Command | Action |
 |:---|:---|
-| `/cui portrait` | Toggles between **Class Icons** and **Default 3D Faces** for unit frames. |
-| `/cui party test`| Toggles test mode for party frames to preview layout and move frames. |
-| `/cui reset` | Resets all frame positions to default and reloads the UI. |
+| `/cleanui portrait` | Toggles between **Class Icons** and **Default 3D Faces** for unit frames. |
+| `/cleanui reset` | Resets all frame positions to default and reloads the UI. |
+| `/cleanui` or `/cui` | Opens the CleanUI options panel. |
 | Hold `CTRL+SHIFT` | To drag and move frames. |
 
 

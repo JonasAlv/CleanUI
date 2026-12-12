@@ -10,8 +10,82 @@ local standardClasses = {
     RANGER = true, SONOFARUGAL = true, SPIRITMAGE = true, STARCALLER = true, STORMBRINGER = true, SUNCLERIC = true, TINKER = true, WILDWALKER = true, WITCHDOCTOR = true, WITCHHUNTER = true
 }
 
-local function GetClassColor(class)
-    return RAID_CLASS_COLORS[class]
+function UI.GetClassColor(class, fallback)
+    return (class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) or fallback
+end
+
+function UI.EscapePattern(str)
+    return (str:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"))
+end
+
+-- Centralized event & addon-load dispatcher
+local EventFrame = CreateFrame("Frame")
+local EventHandlers = {}
+local AddonCallbacks = {}
+
+EventFrame:SetScript("OnEvent", function(self, event, ...)
+    if event == "ADDON_LOADED" then
+        local addon = ...
+        local callbacks = AddonCallbacks[addon]
+        if callbacks then
+            AddonCallbacks[addon] = nil
+            for _, fn in ipairs(callbacks) do
+                fn(addon)
+            end
+        end
+    end
+
+    local handlers = EventHandlers[event]
+    if handlers then
+        for _, fn in ipairs(handlers) do
+            fn(event, ...)
+        end
+    end
+end)
+
+function UI.OnEvent(event, handler)
+    if not EventHandlers[event] then
+        EventHandlers[event] = {}
+        EventFrame:RegisterEvent(event)
+    end
+    table.insert(EventHandlers[event], handler)
+end
+
+function UI.OnAddonLoaded(addonName, handler)
+    if IsAddOnLoaded and IsAddOnLoaded(addonName) then
+        handler(addonName)
+        return
+    end
+    if not AddonCallbacks[addonName] then
+        AddonCallbacks[addonName] = {}
+        EventFrame:RegisterEvent("ADDON_LOADED")
+    end
+    table.insert(AddonCallbacks[addonName], handler)
+end
+
+-- Shared tooltip hook and line-scanning seam
+function UI.GetTooltips()
+    return { GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2 }
+end
+
+function UI.HookTooltips(scriptName, handler)
+    for _, tt in ipairs(UI.GetTooltips()) do
+        if tt then
+            tt:HookScript(scriptName, handler)
+        end
+    end
+end
+
+function UI.ForEachTooltipLine(tooltip, visitor, includeRight)
+    local name = tooltip and tooltip:GetName()
+    if not name then return end
+    for i = 1, tooltip:NumLines() do
+        local left = _G[name .. "TextLeft" .. i]
+        local right = includeRight and _G[name .. "TextRight" .. i] or nil
+        if left or right then
+            visitor(left, right, i)
+        end
+    end
 end
 
 function UI.ProtectFrame(healthBar)
@@ -25,7 +99,7 @@ function UI.ProtectFrame(healthBar)
         if unit and UnitIsPlayer(unit) then
             local _, tClass = UnitClass(unit)
             if tClass and standardClasses[tClass] then
-                local color = GetClassColor(tClass)
+                local color = UI.GetClassColor(tClass)
                 if color then
                     self.isCleanUI_Updating = true
                     self:SetStatusBarColor(color.r, color.g, color.b)
@@ -64,7 +138,7 @@ function UI.ApplyClassTheme(unit)
 
     local _, classToUse = UnitClass(unit)
     if classToUse and standardClasses[classToUse] then
-        local color = GetClassColor(classToUse)
+        local color = UI.GetClassColor(classToUse)
         if color then
             if unit == "player" and UI.PlayerNameBG then
                 UI.PlayerNameBG:SetVertexColor(color.r, color.g, color.b, 1)
@@ -100,6 +174,7 @@ Setup:SetScript("OnEvent", function(self, event)
         if CleanUIPositions.EnableTooltipsTheming == nil then CleanUIPositions.EnableTooltipsTheming = true end
         if CleanUIPositions.EnableParty == nil then CleanUIPositions.EnableParty = true end
         if CleanUIPositions.EnableTooltip == nil then CleanUIPositions.EnableTooltip = true end
+        if CleanUIPositions.EnableErrorFilter == nil then CleanUIPositions.EnableErrorFilter = true end
         if CleanUIPositions.EnableUnitFrames == nil then CleanUIPositions.EnableUnitFrames = true end
 
         if CleanUIPositions.EnableCharItems and UI.Modules["CharItems"] then UI.Modules["CharItems"]() end
@@ -107,6 +182,7 @@ Setup:SetScript("OnEvent", function(self, event)
         if CleanUIPositions.EnableTooltipsTheming and UI.Modules["TooltipsTheming"] then UI.Modules["TooltipsTheming"]() end
         if CleanUIPositions.EnableParty and UI.Modules["Party"] then UI.Modules["Party"]() end
         if CleanUIPositions.EnableTooltip and UI.Modules["Tooltip"] then UI.Modules["Tooltip"]() end
+        if CleanUIPositions.EnableErrorFilter and UI.Modules["ErrorFilter"] then UI.Modules["ErrorFilter"]() end
         if CleanUIPositions.EnableUnitFrames and UI.Modules["UnitFrames"] then UI.Modules["UnitFrames"]() end
         
         -- Portraits always load as a core utility tool when UI is active
@@ -131,24 +207,8 @@ SlashCmdList["CLEANUI"] = function(msg)
         CleanUIPositions.MinimapIcon = { hide = false }
         CleanUIClassPortraits = true
 
-        local frames = {
-            PlayerFrame, TargetFrame, FocusFrame, PetFrame, 
-            TargetFrameToT, FocusFrameToT, 
-            CleanUIPartyAnchor, CleanUIPetBarAnchor, 
-            CleanUIStanceBarAnchor, CleanUIMicroMenuAnchor, CleanUIBagBarAnchor,
-        }
-        
-        for i = 1, 4 do
-            table.insert(frames, _G["PartyMemberFrame"..i])
-            table.insert(frames, _G["PartyMemberFrame"..i.."PetFrame"])
-        end
-
-        for _, f in pairs(frames) do 
-            if f then 
-                if f.SetMovable then f:SetMovable(true) end
-                f:SetUserPlaced(false) 
-                f:ClearAllPoints()     
-            end 
+        if UI.ResetPositions then
+            UI.ResetPositions()
         end
 
         print("|cff00ff00CleanUI:|r UI reset to defaults. Reloading...")
@@ -167,6 +227,7 @@ end
 
 hooksecurefunc("TargetofTarget_Update", function(self)
     if InCombatLockdown() then return end
+    if self ~= TargetFrameToT and self ~= FocusFrameToT then return end
     local name = (self == TargetFrameToT) and "TargetFrameToT" or "FocusFrameToT"
     local parent = (self == TargetFrameToT) and TargetFrame or FocusFrame
 

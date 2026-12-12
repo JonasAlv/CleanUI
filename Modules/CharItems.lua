@@ -1,5 +1,17 @@
 local _, UI = ...
 
+local GearStyleByQuality = {
+    [2] = { scale = 1.8, extraScale = 1.8,  speed = 1.0, drop = -0.3, pulse = false },
+    [3] = { scale = 1.8, extraScale = 1.95, speed = 1.2, drop = -0.4, pulse = true  },
+    [4] = { scale = 1.8, extraScale = 2.05, speed = 0.8, drop = -0.5, pulse = true  },
+    [5] = { scale = 1.8, extraScale = 2.2,  speed = 0.4, drop = -0.7, pulse = true  },
+}
+
+function UI.GetGearStyle(quality)
+    if not quality or quality <= 1 then return nil end
+    return GearStyleByQuality[quality] or GearStyleByQuality[5]
+end
+
 UI.Modules["CharItems"] = function()
     local SimpleRarity = {
         [2] = {0.12, 0.80, 0.00},
@@ -78,43 +90,23 @@ UI.Modules["CharItems"] = function()
                         r, g, b = GetItemQualityColor(quality)
                     end
                     
-                    local scale = 1.8
-                    local extraScale = 1.8
-                    local speed = 1.0
-                    local drop = -0.3
-                    
-                    if quality == 2 then
-                        scale = 1.8
-                    elseif quality == 3 then
-                        extraScale = 1.95
-                        speed = 1.2
-                        drop = -0.4
-                    elseif quality == 4 then
-                        extraScale = 2.05
-                        speed = 0.8
-                        drop = -0.5
-                    elseif quality >= 5 then
-                        extraScale = 2.2
-                        speed = 0.4
-                        drop = -0.7
-                    end
-
+                    local style = UI.GetGearStyle(quality)
                     local w, h = button:GetWidth(), button:GetHeight()
-                    
-                    button.CleanUIGlow:SetSize(w * scale, h * scale)
+
+                    button.CleanUIGlow:SetSize(w * style.scale, h * style.scale)
                     button.CleanUIGlow:SetVertexColor(r, g, b, 0.6)
                     button.CleanUIGlow:Show()
 
-                    if quality >= 3 then
-                        button.CleanUIExtraGlow:SetSize(w * extraScale, h * extraScale)
+                    if style.pulse then
+                        button.CleanUIExtraGlow:SetSize(w * style.extraScale, h * style.extraScale)
                         button.CleanUIExtraGlow:SetVertexColor(r, g, b, 0.8)
-                        
-                        button.CleanUIExtraGlow.FadeOut:SetChange(drop)
-                        button.CleanUIExtraGlow.FadeOut:SetDuration(speed)
-                        
-                        button.CleanUIExtraGlow.FadeIn:SetChange(math.abs(drop))
-                        button.CleanUIExtraGlow.FadeIn:SetDuration(speed)
-                        
+
+                        button.CleanUIExtraGlow.FadeOut:SetChange(style.drop)
+                        button.CleanUIExtraGlow.FadeOut:SetDuration(style.speed)
+
+                        button.CleanUIExtraGlow.FadeIn:SetChange(math.abs(style.drop))
+                        button.CleanUIExtraGlow.FadeIn:SetDuration(style.speed)
+
                         button.CleanUIExtraGlow.Anim:Play()
                         button.CleanUIExtraGlow:Show()
                     end
@@ -146,35 +138,22 @@ UI.Modules["CharItems"] = function()
         end)
     end
 
-    if IsAddOnLoaded("Blizzard_InspectUI") then
-        HookInspect()
-    else
-        local f = CreateFrame("Frame")
-        f:RegisterEvent("ADDON_LOADED")
-        f:SetScript("OnEvent", function(self, event, addon)
-            if addon == "Blizzard_InspectUI" then
-                HookInspect()
-                self:UnregisterEvent(event)
-            end
-        end)
-    end
+    UI.OnAddonLoaded("Blizzard_InspectUI", HookInspect)
 
-    local inspectWatcher = CreateFrame("Frame")
-    inspectWatcher:RegisterEvent("INSPECT_READY")
-    inspectWatcher:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-    inspectWatcher:SetScript("OnEvent", function(self, event, arg1)
-        if InspectFrame and InspectFrame:IsShown() then
-            if event == "INSPECT_READY" and arg1 == InspectFrame.unit then
-                if InspectPaperDollFrame_Update then
+    local function OnInspectEvent(event, arg1)
+        if InspectFrame and InspectFrame:IsShown() and InspectPaperDollFrame_Update then
+            if event == "INSPECT_READY" then
+                if InspectFrame.unit and arg1 == UnitGUID(InspectFrame.unit) then
                     InspectPaperDollFrame_Update()
                 end
             elseif event == "GET_ITEM_INFO_RECEIVED" then
-                if InspectPaperDollFrame_Update then
-                    InspectPaperDollFrame_Update()
-                end
+                InspectPaperDollFrame_Update()
             end
         end
-    end)
+    end
+
+    UI.OnEvent("INSPECT_READY", OnInspectEvent)
+    UI.OnEvent("GET_ITEM_INFO_RECEIVED", OnInspectEvent)
 
     local equipmentSlotButtons = {
         [1] = CharacterHeadSlot,
@@ -198,9 +177,7 @@ UI.Modules["CharItems"] = function()
         [19] = CharacterTabardSlot,
     }
 
-    local equipEventWatcher = CreateFrame("Frame")
-    equipEventWatcher:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-    equipEventWatcher:SetScript("OnEvent", function(self, event, slotId, hasItem)
+    UI.OnEvent("PLAYER_EQUIPMENT_CHANGED", function(event, slotId)
         local button = equipmentSlotButtons[slotId]
         if button and PaperDollItemSlotButton_Update then
             PaperDollItemSlotButton_Update(button)

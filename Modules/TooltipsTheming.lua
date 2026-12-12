@@ -1,17 +1,36 @@
 local _, UI = ...
 
-UI.Modules["TooltipsTheming"] = function()
-    local function GetClassColor(class)
-        return RAID_CLASS_COLORS[class] or {r = 1, g = 1, b = 1}
-    end
+local WHITE = {r = 1, g = 1, b = 1}
 
+function UI.ColorizeDurabilityText(text, durabilityLabel)
+    if not text or not durabilityLabel or not text:find(durabilityLabel, 1, true) then
+        return text, false
+    end
+    local current, max = text:match("(%d+) / (%d+)")
+    if not (current and max) then
+        return text, false
+    end
+    local maxNum = tonumber(max)
+    if not maxNum or maxNum == 0 then
+        return text, false
+    end
+    local percent = tonumber(current) / maxNum
+    local hex = "39ff14"
+    if percent <= 0.3 then
+        hex = "ff2a2a"
+    elseif percent <= 0.7 then
+        hex = "ffea00"
+    end
+    local newText = text:gsub("(%d+) / (%d+)", "|cff" .. hex .. "%1 / %2|r")
+    return newText, newText ~= text
+end
+
+UI.Modules["TooltipsTheming"] = function()
     local function UpdateCharacterNameColor()
         if CharacterNameText then
             local _, pClass = UnitClass("player")
-            local pColor = GetClassColor(pClass)
-            if pColor then
-                CharacterNameText:SetTextColor(pColor.r, pColor.g, pColor.b)
-            end
+            local pColor = UI.GetClassColor(pClass, WHITE)
+            CharacterNameText:SetTextColor(pColor.r, pColor.g, pColor.b)
         end
     end
 
@@ -19,50 +38,27 @@ UI.Modules["TooltipsTheming"] = function()
         CharacterFrame:HookScript("OnShow", UpdateCharacterNameColor)
     end
 
-    local InspectHooker = CreateFrame("Frame")
-    InspectHooker:RegisterEvent("ADDON_LOADED")
-    InspectHooker:SetScript("OnEvent", function(self, event, addon)
-        if addon == "Blizzard_InspectUI" then
-            hooksecurefunc("InspectPaperDollFrame_OnShow", function()
-                local unit = InspectFrame and InspectFrame.unit
-                if unit and InspectNameText then
-                    local _, tClass = UnitClass(unit)
-                    local tColor = GetClassColor(tClass)
-                    if tColor then
-                        InspectNameText:SetTextColor(tColor.r, tColor.g, tColor.b)
-                    end
-                end
-            end)
-            self:UnregisterEvent(event)
-        end
+    UI.OnAddonLoaded("Blizzard_InspectUI", function()
+        hooksecurefunc("InspectPaperDollFrame_OnShow", function()
+            local unit = InspectFrame and InspectFrame.unit
+            if unit and InspectNameText then
+                local _, tClass = UnitClass(unit)
+                local tColor = UI.GetClassColor(tClass, WHITE)
+                InspectNameText:SetTextColor(tColor.r, tColor.g, tColor.b)
+            end
+        end)
     end)
 
     local function ColorizeDurability(self)
-        local name = self:GetName()
-        for i = 1, self:NumLines() do
-            local line = _G[name .. "TextLeft" .. i]
-            if line then
-                local text = line:GetText()
-                if text and text:find(DURABILITY) then
-                    local current, max = text:match("(%d+) / (%d+)")
-                    if current and max then
-                        local percent = tonumber(current) / tonumber(max)
-                        local hex = "39ff14"
-                        if percent <= 0.3 then
-                            hex = "ff2a2a"
-                        elseif percent <= 0.7 then
-                            hex = "ffea00"
-                        end
-                        local newText = text:gsub("(%d+) / (%d+)", "|cff" .. hex .. "%1 / %2|r")
-                        line:SetText(newText)
-                    end
+        UI.ForEachTooltipLine(self, function(left)
+            if left then
+                local newText, modified = UI.ColorizeDurabilityText(left:GetText(), DURABILITY)
+                if modified then
+                    left:SetText(newText)
                 end
             end
-        end
+        end)
     end
 
-    local Tooltips = { GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2 }
-    for _, tt in ipairs(Tooltips) do
-        tt:HookScript("OnTooltipSetItem", ColorizeDurability)
-    end
+    UI.HookTooltips("OnTooltipSetItem", ColorizeDurability)
 end

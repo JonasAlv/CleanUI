@@ -1,5 +1,21 @@
 local _, UI = ...
 
+function UI.ColorizeStatText(text, statColorsHex)
+    if not text then return text, false end
+    local modified = false
+    for stat, hex in pairs(statColorsHex) do
+        local escaped = UI.EscapePattern(stat)
+        if text:find(stat, 1, true) and not text:find("|cff" .. hex, 1, true) then
+            local newText = text:gsub("(%+?%-?%d+)(%s+)(" .. escaped .. ")", "%1%2|cff" .. hex .. "%3|r")
+            if newText ~= text then
+                text = newText
+                modified = true
+            end
+        end
+    end
+    return text, modified
+end
+
 UI.Modules["StatsColors"] = function()
     local StatColorsHex = {
         [SPELL_STAT1_NAME] = "ff2a2a",
@@ -19,34 +35,17 @@ UI.Modules["StatsColors"] = function()
     }
 
     local function ColorizeTooltipStats(self)
-        local name = self:GetName()
-        for i = 1, self:NumLines() do
-            local line = _G[name .. "TextLeft" .. i]
-            if line then
-                local text = line:GetText()
-                if text then
-                    local modified = false
-                    for stat, hex in pairs(StatColorsHex) do
-                        if text:find(stat) and not text:find("|cff" .. hex) then
-                            local newText = text:gsub("(%+?%-?%d+)(%s+)("..stat..")", "%1%2|cff"..hex.."%3|r")
-                            if newText ~= text then
-                                text = newText
-                                modified = true
-                            end
-                        end
-                    end
-                    if modified then
-                        line:SetText(text)
-                    end
+        UI.ForEachTooltipLine(self, function(left)
+            if left then
+                local newText, modified = UI.ColorizeStatText(left:GetText(), StatColorsHex)
+                if modified then
+                    left:SetText(newText)
                 end
             end
-        end
+        end)
     end
 
-    local Tooltips = { GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2 }
-    for _, tt in ipairs(Tooltips) do
-        tt:HookScript("OnTooltipSetItem", ColorizeTooltipStats)
-    end
+    UI.HookTooltips("OnTooltipSetItem", ColorizeTooltipStats)
 
     local StatMonitor = CreateFrame("Frame", nil, PaperDollFrame)
     local timer = 0
@@ -64,7 +63,7 @@ UI.Modules["StatsColors"] = function()
                         if text then
                             local matched = false
                             for statName, color in pairs(StatColorsRGB) do
-                                if text:find(statName) then
+                                if text:find(statName, 1, true) then
                                     label:SetTextColor(color[1], color[2], color[3])
                                     matched = true
                                     break

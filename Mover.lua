@@ -55,10 +55,12 @@ local function HideAlignmentGrid()
 end
 
 local WelcomeMessageShown = false
+local registeredFrames = {}
 
 function UI.MakeMovableAndSave(frame, name)
     if not frame or frame.isMovableSet then return end
     CleanUIPositions = CleanUIPositions or {}
+    table.insert(registeredFrames, { frame = frame, name = name })
 
     if not WelcomeMessageShown then
         print("|cff00ff00CleanUI:|r Hold Shift + Control + Left-Click to move frames.")
@@ -71,30 +73,31 @@ function UI.MakeMovableAndSave(frame, name)
     if not InCombatLockdown() then frame:EnableMouse(true) end
     frame:RegisterForDrag("LeftButton")
 
-    if CleanUIPositions[name] then
-        local p = CleanUIPositions[name]
-        frame:ClearAllPoints()
-        frame:SetPoint(p.pt, UIParent, p.rel, p.x, p.y)
-        frame:SetUserPlaced(true)
-    else
-        frame:SetUserPlaced(false)
+    if not InCombatLockdown() then
+        if CleanUIPositions[name] then
+            local p = CleanUIPositions[name]
+            frame:ClearAllPoints()
+            frame:SetPoint(p.pt, UIParent, p.rel or "UIParent", p.x or 0, p.y or 0)
+            frame:SetUserPlaced(true)
+        else
+            frame:SetUserPlaced(false)
+        end
     end
 
     local originalStrata = frame:GetFrameStrata()
 
     frame:HookScript("OnUpdate", function(self)
-        if not InCombatLockdown() and ((IsShiftKeyDown() and IsControlKeyDown()) or self.isCleanUIMoving) then
-            self:SetFrameStrata("DIALOG")
-        else
-            if not self.isCleanUIMoving then
-                if self:GetFrameStrata() ~= originalStrata then
-                    self:SetFrameStrata(originalStrata)
-                end
+        if InCombatLockdown() then return end
+        if (IsShiftKeyDown() and IsControlKeyDown()) or self.isCleanUIMoving then
+            if self:GetFrameStrata() ~= "DIALOG" then
+                self:SetFrameStrata("DIALOG")
             end
+        elseif not self.isCleanUIMoving and self:GetFrameStrata() ~= originalStrata then
+            self:SetFrameStrata(originalStrata)
         end
     end)
 
-    frame:SetScript("OnMouseDown", function(self, btn)
+    frame:HookScript("OnMouseDown", function(self, btn)
         if not InCombatLockdown() and IsShiftKeyDown() and IsControlKeyDown() and btn == "LeftButton" then
             self:StartMoving()
             self.isCleanUIMoving = true
@@ -102,29 +105,47 @@ function UI.MakeMovableAndSave(frame, name)
         end
     end)
 
-    frame:SetScript("OnMouseUp", function(self)
+    frame:HookScript("OnMouseUp", function(self)
         if self.isCleanUIMoving then
             self:StopMovingOrSizing()
             self.isCleanUIMoving = false
             HideAlignmentGrid()
 
             local pt, _, rel, x, y = self:GetPoint()
-            CleanUIPositions[name] = {pt = pt, rel = rel, x = x, y = y}
-            self:SetUserPlaced(true)
-
-            print("|cff00ff00CleanUI:|r " .. name .. " position saved.")
+            if pt then
+                CleanUIPositions = CleanUIPositions or {}
+                CleanUIPositions[name] = {pt = pt, rel = rel or "UIParent", x = x or 0, y = y or 0}
+                self:SetUserPlaced(true)
+                print("|cff00ff00CleanUI:|r " .. name .. " position saved.")
+            end
         end
     end)
 
     frame.isMovableSet = true
 end
 
-local CoreMoverInit = CreateFrame("Frame")
-CoreMoverInit:RegisterEvent("PLAYER_LOGIN")
-CoreMoverInit:SetScript("OnEvent", function(self)
+function UI.ResetPositions()
+    if InCombatLockdown() then return end
+
+    local function ResetFrame(f)
+        if not f then return end
+        if f.SetMovable then f:SetMovable(true) end
+        f:SetUserPlaced(false)
+        f:ClearAllPoints()
+    end
+
+    for _, entry in ipairs(registeredFrames) do
+        ResetFrame(entry.frame)
+    end
+
+    for i = 1, 4 do
+        ResetFrame(_G["PartyMemberFrame"..i])
+        ResetFrame(_G["PartyMemberFrame"..i.."PetFrame"])
+    end
+end
+
+UI.OnEvent("PLAYER_LOGIN", function()
     if PlayerFrame then UI.MakeMovableAndSave(PlayerFrame, "PlayerFrame") end
     if TargetFrame then UI.MakeMovableAndSave(TargetFrame, "TargetFrame") end
     if FocusFrame then UI.MakeMovableAndSave(FocusFrame, "FocusFrame") end
-    if CleanUIPartyAnchor then UI.MakeMovableAndSave(CleanUIPartyAnchor, "PartyAnchor") end
-    self:UnregisterAllEvents()
 end)

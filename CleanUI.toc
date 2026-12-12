@@ -21,10 +21,11 @@ Mover.lua
 
 
 #Modules
-modules\Tooltip.lua
-modules\Party.lua
-modules\UnitFrames.lua
-modules\CharItems.lua
-modules\StatsColors.lua
-modules\TooltipsTheming.lua
-modules\Portraits.lua
+Modules\Tooltip.lua
+Modules\ErrorFilter.lua
+Modules\Party.lua
+Modules\UnitFrames.lua
+Modules\CharItems.lua
+Modules\StatsColors.lua
+Modules\TooltipsTheming.lua
+Modules\Portraits.lua

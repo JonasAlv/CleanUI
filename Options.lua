@@ -46,8 +46,8 @@ local options = {
                     name = "Hide Action Bar Background",
                     desc = "Hides the native Blizzard background art plates.",
                     order = 1,
-                    set = function(info, val) CleanUIPositions.HideBarBg = val; UpdateBarBackground() end,
-                    get = function(info) return CleanUIPositions.HideBarBg end,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.HideBarBg = val; UpdateBarBackground() end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.HideBarBg end,
                 },
                 classPortraits = {
                     type = "toggle",
@@ -68,50 +68,58 @@ local options = {
                 charItems = {
                     type = "toggle",
                     name = "Character Items Info",
-                    desc = "Enable Item Level and Durability text on the character panel.",
+                    desc = "Enable Item Level and quality glow on the character and inspect panels.",
                     order = 1,
-                    set = function(info, val) CleanUIPositions.EnableCharItems = val end,
-                    get = function(info) return CleanUIPositions.EnableCharItems end,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableCharItems = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableCharItems end,
                 },
                 statsColors = {
                     type = "toggle",
                     name = "Character Stats Colors",
                     desc = "Enable custom coloring for the character stats panel.",
                     order = 2,
-                    set = function(info, val) CleanUIPositions.EnableStatsColors = val end,
-                    get = function(info) return CleanUIPositions.EnableStatsColors end,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableStatsColors = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableStatsColors end,
                 },
                 tooltipsTheming = {
                     type = "toggle",
                     name = "Tooltips Theming",
                     desc = "Enable custom styling and background darkening for tooltips.",
                     order = 3,
-                    set = function(info, val) CleanUIPositions.EnableTooltipsTheming = val end,
-                    get = function(info) return CleanUIPositions.EnableTooltipsTheming end,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableTooltipsTheming = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableTooltipsTheming end,
                 },
                 partyFrames = {
                     type = "toggle",
                     name = "Party Frames",
                     desc = "Enable custom CleanUI party frames and positioning.",
                     order = 4,
-                    set = function(info, val) CleanUIPositions.EnableParty = val end,
-                    get = function(info) return CleanUIPositions.EnableParty end,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableParty = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableParty end,
                 },
                 tooltipSettings = {
                     type = "toggle",
                     name = "Core Tooltip Hooks",
-                    desc = "Enable CleanUI core tooltip anchoring and error filtering.",
+                    desc = "Enable CleanUI core tooltip anchoring and styling.",
                     order = 5,
-                    set = function(info, val) CleanUIPositions.EnableTooltip = val end,
-                    get = function(info) return CleanUIPositions.EnableTooltip end,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableTooltip = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableTooltip end,
+                },
+                errorFilter = {
+                    type = "toggle",
+                    name = "Error Message Filter",
+                    desc = "Filter noisy combat and cooldown messages from UIErrorsFrame.",
+                    order = 6,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableErrorFilter = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableErrorFilter end,
                 },
                 unitFrames = {
                     type = "toggle",
                     name = "Unit Frames",
                     desc = "Enable custom CleanUI player, target, and focus frame behavior.",
-                    order = 6,
-                    set = function(info, val) CleanUIPositions.EnableUnitFrames = val end,
-                    get = function(info) return CleanUIPositions.EnableUnitFrames end,
+                    order = 7,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableUnitFrames = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.EnableUnitFrames end,
                 },
             },
         },
@@ -127,10 +135,12 @@ local options = {
                     desc = "Hides the CleanUI minimap button.",
                     order = 1,
                     set = function(info, val)
+                        CleanUIPositions = CleanUIPositions or {}
+                        CleanUIPositions.MinimapIcon = CleanUIPositions.MinimapIcon or {}
                         CleanUIPositions.MinimapIcon.hide = val
                         if val then LibStub("LibDBIcon-1.0"):Hide("CleanUI") else LibStub("LibDBIcon-1.0"):Show("CleanUI") end
                     end,
-                    get = function(info) return CleanUIPositions.MinimapIcon.hide end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.MinimapIcon and CleanUIPositions.MinimapIcon.hide end,
                 }
             }
         },
@@ -153,9 +163,7 @@ local options = {
     }
 }
 
-local Init = CreateFrame("Frame")
-Init:RegisterEvent("PLAYER_LOGIN")
-Init:SetScript("OnEvent", function()
+UI.OnEvent("PLAYER_LOGIN", function()
     CleanUIPositions = CleanUIPositions or {}
     CleanUIPositions.MinimapIcon = CleanUIPositions.MinimapIcon or { hide = false }
     
