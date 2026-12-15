@@ -77,7 +77,7 @@ function UI.MakeMovableAndSave(frame, name)
         if CleanUIPositions[name] then
             local p = CleanUIPositions[name]
             frame:ClearAllPoints()
-            frame:SetPoint(p.pt, UIParent, p.rel or "UIParent", p.x or 0, p.y or 0)
+            frame:SetPoint(p.pt, UIParent, p.rel or p.pt, p.x or 0, p.y or 0)
             frame:SetUserPlaced(true)
         else
             frame:SetUserPlaced(false)
@@ -114,7 +114,7 @@ function UI.MakeMovableAndSave(frame, name)
             local pt, _, rel, x, y = self:GetPoint()
             if pt then
                 CleanUIPositions = CleanUIPositions or {}
-                CleanUIPositions[name] = {pt = pt, rel = rel or "UIParent", x = x or 0, y = y or 0}
+                CleanUIPositions[name] = {pt = pt, rel = rel or pt, x = x or 0, y = y or 0}
                 self:SetUserPlaced(true)
                 print("|cff00ff00CleanUI:|r " .. name .. " position saved.")
             end

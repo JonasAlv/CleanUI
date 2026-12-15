@@ -121,6 +121,14 @@ local options = {
                     set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.EnableUnitFrames = val end,
                     get = function(info) return CleanUIPositions and CleanUIPositions.EnableUnitFrames end,
                 },
+                bigHealthBars = {
+                    type = "toggle",
+                    name = "Big Healthbars",
+                    desc = "Use tall UnitFramesImproved-style health bars with compact health text.",
+                    order = 8,
+                    set = function(info, val) CleanUIPositions = CleanUIPositions or {}; CleanUIPositions.BigHealthBars = val end,
+                    get = function(info) return CleanUIPositions and CleanUIPositions.BigHealthBars end,
+                },
             },
         },
         minimap = {

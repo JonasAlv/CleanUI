@@ -6,7 +6,6 @@ UI.Modules["Party"] = function()
     local UnitClass = UnitClass
     local InCombatLockdown = InCombatLockdown
     local GetNumRaidMembers = GetNumRaidMembers
-    local GetCVar = GetCVar
     local _G = _G
 
     local anchor = CreateFrame("Frame", "CleanUIPartyAnchor", UIParent)
@@ -35,9 +34,6 @@ UI.Modules["Party"] = function()
             return
         end
 
-        local cvarValue = GetCVar("useCompactPartyFrames")
-        local useRaidStyle = (cvarValue and cvarValue == "1") or false
-        
         local isInRaid = GetNumRaidMembers() > 0
 
         for i = 1, 4 do
@@ -48,7 +44,7 @@ UI.Modules["Party"] = function()
             if pf then
                 local exists = UnitExists(unit)
                 
-                if exists and not isInRaid and not useRaidStyle then
+                if exists and not isInRaid then
                     pf:Show() 
                     pf:SetAlpha(1)
 
@@ -78,13 +74,9 @@ UI.Modules["Party"] = function()
         needsUpdate = false
     end
 
-    local function OnPartyEvent(event, arg1)
+    local function OnPartyEvent(event)
         if event == "PLAYER_REGEN_ENABLED" then
             if needsUpdate then UI.UpdatePartyLayout() end
-        elseif event == "CVAR_UPDATE" then
-            if arg1 == "useCompactPartyFrames" then
-                UI.UpdatePartyLayout()
-            end
         else
             UI.UpdatePartyLayout()
         end
@@ -92,7 +84,6 @@ UI.Modules["Party"] = function()
 
     UI.OnEvent("PARTY_MEMBERS_CHANGED", OnPartyEvent)
     UI.OnEvent("RAID_ROSTER_UPDATE", OnPartyEvent)
-    UI.OnEvent("CVAR_UPDATE", OnPartyEvent)
     UI.OnEvent("PLAYER_ENTERING_WORLD", OnPartyEvent)
     UI.OnEvent("UNIT_PET", OnPartyEvent)
     UI.OnEvent("PLAYER_REGEN_ENABLED", OnPartyEvent)

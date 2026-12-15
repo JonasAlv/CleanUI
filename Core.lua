@@ -18,6 +18,18 @@ function UI.EscapePattern(str)
     return (str:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"))
 end
 
+function UI.CapNumericValue(value)
+    if not value then return "0" end
+    if value >= 1e9 then
+        return ("%.1fG"):format(value / 1e9)
+    elseif value >= 1e6 then
+        return ("%.1fM"):format(value / 1e6)
+    elseif value >= 1e3 then
+        return ("%.1fk"):format(value / 1e3)
+    end
+    return tostring(value)
+end
+
 -- Centralized event & addon-load dispatcher
 local EventFrame = CreateFrame("Frame")
 local EventHandlers = {}
@@ -88,6 +100,25 @@ function UI.ForEachTooltipLine(tooltip, visitor, includeRight)
     end
 end
 
+function UI.GetUnitColor(unit)
+    if not unit or not UnitExists(unit) then return 0, 1, 0 end
+    if UnitIsPlayer(unit) then
+        local _, class = UnitClass(unit)
+        local color = UI.GetClassColor(class)
+        if color then return color.r, color.g, color.b end
+    end
+    if UnitIsTapped(unit) and not UnitIsTappedByPlayer(unit) then
+        return 0.5, 0.5, 0.5
+    end
+    if (UnitIsDead(unit) or UnitIsGhost(unit) or not UnitIsConnected(unit)) and not UnitIsPlayer(unit) then
+        return 0.5, 0.5, 0.5
+    end
+    if UnitSelectionColor then
+        return UnitSelectionColor(unit)
+    end
+    return 0, 1, 0
+end
+
 function UI.ProtectFrame(healthBar)
     if not healthBar or healthBar.hooked then return end
 
@@ -95,8 +126,9 @@ function UI.ProtectFrame(healthBar)
         if self.isCleanUI_Updating then return end
         local parent = self:GetParent()
         local unit = parent.unit or (parent:GetParent() and parent:GetParent().unit)
-        
-        if unit and UnitIsPlayer(unit) then
+        if not unit then return end
+
+        if UnitIsPlayer(unit) then
             local _, tClass = UnitClass(unit)
             if tClass and standardClasses[tClass] then
                 local color = UI.GetClassColor(tClass)
@@ -106,6 +138,11 @@ function UI.ProtectFrame(healthBar)
                     self.isCleanUI_Updating = false
                 end
             end
+        elseif CleanUIPositions and CleanUIPositions.BigHealthBars then
+            local ur, ug, ub = UI.GetUnitColor(unit)
+            self.isCleanUI_Updating = true
+            self:SetStatusBarColor(ur, ug, ub)
+            self.isCleanUI_Updating = false
         end
     end)
     healthBar.hooked = true
@@ -136,14 +173,16 @@ function UI.ApplyClassTheme(unit)
         end
     end
 
-    local _, classToUse = UnitClass(unit)
-    if classToUse and standardClasses[classToUse] then
-        local color = UI.GetClassColor(classToUse)
-        if color then
-            if unit == "player" and UI.PlayerNameBG then
-                UI.PlayerNameBG:SetVertexColor(color.r, color.g, color.b, 1)
-            elseif main and main.nameBackground then
-                main.nameBackground:SetVertexColor(color.r, color.g, color.b, 1)
+    if not (CleanUIPositions and CleanUIPositions.BigHealthBars) then
+        local _, classToUse = UnitClass(unit)
+        if classToUse and standardClasses[classToUse] then
+            local color = UI.GetClassColor(classToUse)
+            if color then
+                if unit == "player" and UI.PlayerNameBG then
+                    UI.PlayerNameBG:SetVertexColor(color.r, color.g, color.b, 1)
+                elseif main and main.nameBackground then
+                    main.nameBackground:SetVertexColor(color.r, color.g, color.b, 1)
+                end
             end
         end
     end
@@ -153,11 +192,7 @@ function UI.ApplyClassTheme(unit)
     end
 end
 
-local Setup = CreateFrame("Frame")
-Setup:RegisterEvent("PLAYER_LOGIN")
-Setup:RegisterEvent("PLAYER_ENTERING_WORLD")
-
-Setup:SetScript("OnEvent", function(self, event)
+local function OnCoreLifecycle(event)
     CleanUIPositions = CleanUIPositions or {}
     
     if CleanUIClassPortraits == nil then 
@@ -176,6 +211,7 @@ Setup:SetScript("OnEvent", function(self, event)
         if CleanUIPositions.EnableTooltip == nil then CleanUIPositions.EnableTooltip = true end
         if CleanUIPositions.EnableErrorFilter == nil then CleanUIPositions.EnableErrorFilter = true end
         if CleanUIPositions.EnableUnitFrames == nil then CleanUIPositions.EnableUnitFrames = true end
+        if CleanUIPositions.BigHealthBars == nil then CleanUIPositions.BigHealthBars = true end
 
         if CleanUIPositions.EnableCharItems and UI.Modules["CharItems"] then UI.Modules["CharItems"]() end
         if CleanUIPositions.EnableStatsColors and UI.Modules["StatsColors"] then UI.Modules["StatsColors"]() end
@@ -195,7 +231,10 @@ Setup:SetScript("OnEvent", function(self, event)
     if UI.RefreshPortraits then 
         UI.RefreshPortraits() 
     end
-end)
+end
+
+UI.OnEvent("PLAYER_LOGIN", OnCoreLifecycle)
+UI.OnEvent("PLAYER_ENTERING_WORLD", OnCoreLifecycle)
 
 SLASH_CLEANUI1 = "/cleanui"
 SlashCmdList["CLEANUI"] = function(msg)
@@ -204,6 +243,7 @@ SlashCmdList["CLEANUI"] = function(msg)
     if msg == "reset" then
         CleanUIPositions = {} 
         CleanUIPositions.HideBarBg = true 
+        CleanUIPositions.BigHealthBars = true
         CleanUIPositions.MinimapIcon = { hide = false }
         CleanUIClassPortraits = true
 

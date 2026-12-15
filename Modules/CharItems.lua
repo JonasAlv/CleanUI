@@ -140,20 +140,13 @@ UI.Modules["CharItems"] = function()
 
     UI.OnAddonLoaded("Blizzard_InspectUI", HookInspect)
 
-    local function OnInspectEvent(event, arg1)
-        if InspectFrame and InspectFrame:IsShown() and InspectPaperDollFrame_Update then
-            if event == "INSPECT_READY" then
-                if InspectFrame.unit and arg1 == UnitGUID(InspectFrame.unit) then
-                    InspectPaperDollFrame_Update()
-                end
-            elseif event == "GET_ITEM_INFO_RECEIVED" then
-                InspectPaperDollFrame_Update()
-            end
+    local function OnInspectEvent()
+        if InspectFrame and InspectFrame:IsShown() and InspectFrame.unit and InspectPaperDollFrame_Update then
+            InspectPaperDollFrame_Update()
         end
     end
 
-    UI.OnEvent("INSPECT_READY", OnInspectEvent)
-    UI.OnEvent("GET_ITEM_INFO_RECEIVED", OnInspectEvent)
+    UI.OnEvent("INSPECT_TALENT_READY", OnInspectEvent)
 
     local equipmentSlotButtons = {
         [1] = CharacterHeadSlot,
